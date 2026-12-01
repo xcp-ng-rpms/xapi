@@ -1221,7 +1221,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 
 %{ocaml_libdir}/xapi-open-uri/*
 %exclude %{ocaml_libdir}/xapi-open-uri/*.cmt
-%exclude %{ocaml_libdir}/xapi-open-uri/*.cmti
 
 %{ocaml_libdir}/safe-resources/*
 %exclude %{ocaml_libdir}/safe-resources/*.cmt
@@ -1229,7 +1228,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 
 %{ocaml_libdir}/cohttp-posix/*
 %exclude %{ocaml_libdir}/cohttp-posix/*.cmt
-%exclude %{ocaml_libdir}/cohttp-posix/*.cmti
 
 %{ocaml_libdir}/xapi-expiry-alerts/*
 %exclude %{ocaml_libdir}/xapi-expiry-alerts/*.cmt
@@ -1237,7 +1235,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 
 %{ocaml_libdir}/xapi-inventory/*
 %exclude %{ocaml_libdir}/xapi-inventory/*.cmt
-%exclude %{ocaml_libdir}/xapi-inventory/*.cmti
 
 %{ocaml_libdir}/xapi-stdext-encodings/*
 %exclude %{ocaml_libdir}/xapi-stdext-encodings/*.cmt
@@ -1436,7 +1433,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 %exclude %{ocaml_libdir}/xapi-storage/*.cma
 %exclude %{ocaml_libdir}/xapi-storage/*.cmi
 %exclude %{ocaml_libdir}/xapi-storage/*.cmt
-%exclude %{ocaml_libdir}/xapi-storage/*.cmxs
 %exclude %{ocaml_libdir}/xapi-storage/*.ml
 
 %files storage-script
