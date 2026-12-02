@@ -15,7 +15,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.19.0
-Release: 2%{?xsrel}.2%{?dist}
+Release: 2%{?xsrel}.3%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -57,7 +57,7 @@ Patch1: 0001-CA-430692-RPU-host-evacuate-fails-for-VMs-restarted-.patch
 
 # XCP-ng patches
 #   - Generated from our XAPI repository: https://github.com/xcp-ng/xen-api
-#   - git format-patch --no-numbered --no-signature --histogram --zero-commit v26.19.0..v26.19.0-8.3
+#   - git format-patch --no-numbered --no-signature --histogram --zero-commit v26.19.0..v26.19.0-9.0
 # Enables our additional sm drivers
 Patch1001: 0001-xcp-ng-configure-xapi.conf-to-meet-our-needs.patch
 Patch1002: 0002-xcp-ng-renamed-xs-clipboardd-to-xcp-clipboardd.patch
@@ -305,6 +305,10 @@ Requires:       xen-libs
 Requires:       emu-manager
 # ktls-helper links against libssl/libcrypto
 Requires:       openssl-libs
+# xenopsd-xc needs tune2fs to start, but doesn't actually use it
+# TODO: could it be dropped or is it used by other packages anyway so it's
+# good to have early detection it's missing?
+Requires:       e2fsprogs
 # NVME support requires newer qemu
 # Describe minimum qemu version required.
 # If a new major/incompatible version of qemu is released then it will need to:
@@ -1221,7 +1225,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 
 %{ocaml_libdir}/xapi-open-uri/*
 %exclude %{ocaml_libdir}/xapi-open-uri/*.cmt
-%exclude %{ocaml_libdir}/xapi-open-uri/*.cmti
 
 %{ocaml_libdir}/safe-resources/*
 %exclude %{ocaml_libdir}/safe-resources/*.cmt
@@ -1229,7 +1232,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 
 %{ocaml_libdir}/cohttp-posix/*
 %exclude %{ocaml_libdir}/cohttp-posix/*.cmt
-%exclude %{ocaml_libdir}/cohttp-posix/*.cmti
 
 %{ocaml_libdir}/xapi-expiry-alerts/*
 %exclude %{ocaml_libdir}/xapi-expiry-alerts/*.cmt
@@ -1237,7 +1239,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 
 %{ocaml_libdir}/xapi-inventory/*
 %exclude %{ocaml_libdir}/xapi-inventory/*.cmt
-%exclude %{ocaml_libdir}/xapi-inventory/*.cmti
 
 %{ocaml_libdir}/xapi-stdext-encodings/*
 %exclude %{ocaml_libdir}/xapi-stdext-encodings/*.cmt
@@ -1436,7 +1437,6 @@ plugins=$(/usr/bin/systemctl list-units xcp-rrdd-* --all --plain --no-legend | /
 %exclude %{ocaml_libdir}/xapi-storage/*.cma
 %exclude %{ocaml_libdir}/xapi-storage/*.cmi
 %exclude %{ocaml_libdir}/xapi-storage/*.cmt
-%exclude %{ocaml_libdir}/xapi-storage/*.cmxs
 %exclude %{ocaml_libdir}/xapi-storage/*.ml
 
 %files storage-script
@@ -1480,12 +1480,16 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Wed Dec 02 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.19.0-2.3
+- Add e2fsprogs to xenopsd's Requires
+- Remove unused patches, drop non-existent file excludes which now trigger warnings
+
 * Thu Nov 12 2026 Sebastien Rodot <sebastien.rodot@vates.tech> - 26.19.0-2.2
 - Add proper ordering between openvswitch.service and xapi units
 - Ensures the first boot of openvswitch is done with no bridges (to let's
   xcp-networkd to create and configure them)
 
-* Wed 21 Oct 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.19.0-2.1
+* Wed Oct 21 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.19.0-2.1
 - Switch back to the optimized QCOW2 path
 - Update to upstream 26.19.0-2
 - *** Upstream changelog ***
@@ -1824,7 +1828,7 @@ Coverage files from unit tests
   - CP-311125 unhide AD cache pool parameters in XE CLI
   - CA-423708: xapi: Wrap {vhd,qcow}-tool read_header invocation in a thread
 
-* Fri 02 Oct 2026 Yann Dirson <yann.dirson@vates.tech> - 26.4.0-1.3
+* Fri Oct 02 2026 Yann Dirson <yann.dirson@vates.tech> - 26.4.0-1.3
 - Unset GIT_CEILING_DIRECTORIES while proceeding with the $sha or $sha-dirty
   replacement
 - Clarify the description of the $sha replacement hack, and add logs to see
