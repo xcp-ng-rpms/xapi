@@ -15,7 +15,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.19.0
-Release: 2%{?xsrel}.2%{?dist}
+Release: 2%{?xsrel}.3%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -305,6 +305,10 @@ Requires:       xen-libs
 Requires:       emu-manager
 # ktls-helper links against libssl/libcrypto
 Requires:       openssl-libs
+# xenopsd-xc needs tune2fs to start, but doesn't actually use it
+# TODO: could it be dropped or is it used by other packages anyway so it's
+# good to have early detection it's missing?
+Requires:       e2fsprogs
 # NVME support requires newer qemu
 # Describe minimum qemu version required.
 # If a new major/incompatible version of qemu is released then it will need to:
@@ -1476,6 +1480,10 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Wed Dec 02 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.19.0-2.3
+- Add e2fsprogs to xenopsd's Requires
+- Remove unused patches, drop non-existent file excludes which now trigger warnings
+
 * Thu Nov 12 2026 Sebastien Rodot <sebastien.rodot@vates.tech> - 26.19.0-2.2
 - Add proper ordering between openvswitch.service and xapi units
 - Ensures the first boot of openvswitch is done with no bridges (to let's
