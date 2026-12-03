@@ -15,7 +15,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.19.0
-Release: 2%{?xsrel}.3%{?dist}
+Release: 2%{?xsrel}.4%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -289,8 +289,8 @@ Requires:       sm >= 3.0.12-2
 
 Requires:       python3-scapy
 Requires:       jemalloc
-Requires:       swtpm >= 0.7.3-4
-Requires:       swtpm-tools
+Requires:       swtpm-xcpng >= 0.7.3-4
+Requires:       swtpm-tools-xcpng
 
 %description -n xenopsd
 Simple VM manager for the xapi toolstack.
@@ -1480,6 +1480,9 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Thu Dec 03 2026 Thierry Escande <thierry.escande@vates.tech> - 26.19.0-2.4
+- Change swtpm Requires to swtpm-xcpng
+
 * Wed Dec 02 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.19.0-2.3
 - Add e2fsprogs to xenopsd's Requires
 - Remove unused patches, drop non-existent file excludes which now trigger warnings
