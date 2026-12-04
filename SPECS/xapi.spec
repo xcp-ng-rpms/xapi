@@ -15,7 +15,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.19.0
-Release: 2%{?xsrel}.4%{?dist}
+Release: 2%{?xsrel}.5%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -70,6 +70,11 @@ Patch1005: 0005-xcp-ng-update-db-tunnel-protocol-from-other-config.patch
 Patch1006: 0006-xcp-ng-do-not-change-rsyslog-configuration.patch
 # Drop this when upstream feature flag is enabled
 Patch1007: 0007-xcp-ng-xapi.conf-Switch-to-optimized-data-cluster-fo.patch
+
+# PR 7408: fix ovs-vsctl calls on openvswitch >= 3.6.0
+Patch1008: 0008-xenopsd-common.py-run-should-log-stderr-content.patch
+Patch1009: 0009-xenopsd-add-unit-tests-for-common.py-run.patch
+Patch1010: 0010-fix-ovs-vsctl-calls-on-openvswitch-3.6.0.patch
 
 # Xapi compiles to a baseline of Xen 4.21
 
@@ -1482,6 +1487,9 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Fri Dec 04 2026 Sebastien Rodot <sebastien.rodot@vates.tech> - 26.19.0-2.5
+- Add patches to fix xapi if running with openvswitch>=3.6.0
+
 * Fri Dec 04 2026 Thierry Escande <thierry.escande@vates.tech> - 26.19.0-2.4
 - Change swtpm Requires to swtpm-xcpng
 

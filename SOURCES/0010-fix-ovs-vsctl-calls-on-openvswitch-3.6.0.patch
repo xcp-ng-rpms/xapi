@@ -1,0 +1,151 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sebastien Rodot <sebastien.rodot@vates.tech>
+Date: Fri, 13 Nov 2026 17:19:15 +0100
+Subject: [PATCH] fix ovs-vsctl calls on openvswitch >= 3.6.0
+
+With OVS 3.6.0, an [intentional
+change](https://github.com/openvswitch/ovs/commit/943f9096e2eab95b8abc4e6910001bada13cb88e)
+makes `ovs-vsctl` to exits with 65 (`EX_DATAERR`) when vswitchd fails to set up
+a newly added interface.
+
+The transaction is still committed in the DB, but the exit code informs the
+caller that vswitchd could not realize it.
+
+The ovs commands that can return 65 are:
+- `add-br`
+- `add-port`
+- `add-bond`
+- `add-bond-iface`
+
+Everything else (`get`, `set`, `clear`, `find`, `del-*`, `br-to-parent`,
+`list-*`) is out of scope.
+
+Regarding xen-api, it means that, when using recent openvswitch version, few
+callers are now failing.
+
+For `networkd`, all OVS calls go through `Ovs.Cli.vsctl`. It makes the fix
+simple, and we can restore the previous semantics back by tolerating exit code
+65 (and add a warning).
+
+Inside `xenopsd`, `setup-vif-rules` is affected too: `add_vswitch_port()` needs
+to tolerate exit code 65 too. Instead of duplicating the `run()` logic, I added
+a new `ON_ERROR_FAIL_NO_DATAERR` flag.
+
+Signed-off-by: Sebastien Rodot <sebastien.rodot@vates.tech>
+(cherry picked from commit 3a0875ae1d187c68c138b3197f08f695e81bea6f)
+---
+ ocaml/networkd/lib/network_utils.ml     | 12 ++++++++++--
+ ocaml/xenopsd/scripts/common.py         |  9 +++++++++
+ ocaml/xenopsd/scripts/setup-vif-rules   |  4 ++--
+ ocaml/xenopsd/scripts/test_common_py.py | 23 ++++++++++++++++++++++-
+ 4 files changed, 43 insertions(+), 5 deletions(-)
+
+diff --git a/ocaml/networkd/lib/network_utils.ml b/ocaml/networkd/lib/network_utils.ml
+index caf21e6c9..77b8d84e8 100644
+--- a/ocaml/networkd/lib/network_utils.ml
++++ b/ocaml/networkd/lib/network_utils.ml
+@@ -1242,10 +1242,18 @@ module Ovs = struct
+     let s = Semaphore.make 5
+ 
+     let vsctl ?log args =
++      let on_error script args stdout stderr status =
++        match status with
++        | Unix.WEXITED 65 ->
++            warn "%s %s: ovs-vswitchd failed to set up an interface: %s" script
++              (String.concat " " args) stderr ;
++            stdout
++        | _ ->
++            error_handler script args stdout stderr status
++      in
+       let execute = Xapi_stdext_threads.Threadext.Semaphore.execute in
+       execute s (fun () ->
+-          call_script ~on_error:error_handler ?log ovs_vsctl
+-            ("--timeout=20" :: args)
++          call_script ~on_error ?log ovs_vsctl ("--timeout=20" :: args)
+       )
+ 
+     let ofctl ?log args =
+diff --git a/ocaml/xenopsd/scripts/common.py b/ocaml/xenopsd/scripts/common.py
+index 194e58a4f..a2f2b8b11 100755
+--- a/ocaml/xenopsd/scripts/common.py
++++ b/ocaml/xenopsd/scripts/common.py
+@@ -47,10 +47,19 @@ def doexec(args):
+ 
+ ON_ERROR_LOG  = 1
+ ON_ERROR_FAIL = 2
++ON_ERROR_FAIL_NO_DATAERR = 3
+ 
+ def run(on_error, args):
+     """Execute a subprocess and, on failure, either log (ON_ERROR_LOG) or throw (ON_ERROR_FAIL)"""
+     (rc, stdout, stderr) = doexec(args)
++
++    if on_error == ON_ERROR_FAIL_NO_DATAERR:
++        if rc == os.EX_DATAERR:
++            send_to_syslog("%s exitted with EX_DATAERR (ignored): %s" % (" ".join(args), stderr.read()))
++            rc = 0
++        else:
++            on_error = ON_ERROR_FAIL
++
+     if rc != 0:
+         if on_error == ON_ERROR_FAIL:
+              send_to_syslog("FATAL: %s exitted with %d: %s" % (" ".join(args), rc, stderr.read()))
+diff --git a/ocaml/xenopsd/scripts/setup-vif-rules b/ocaml/xenopsd/scripts/setup-vif-rules
+index 82936a320..4f32dcc0d 100755
+--- a/ocaml/xenopsd/scripts/setup-vif-rules
++++ b/ocaml/xenopsd/scripts/setup-vif-rules
+@@ -20,7 +20,7 @@ import os.path
+ import sys
+ import time
+ import common
+-from common import ON_ERROR_FAIL, send_to_syslog, doexec, run
++from common import ON_ERROR_FAIL, ON_ERROR_FAIL_NO_DATAERR, send_to_syslog, doexec, run
+ 
+ path = "/sbin:/usr/sbin:/bin:/usr/bin"
+ 
+@@ -202,7 +202,7 @@ def make_vswitch_external_ids(vif):
+ def add_vswitch_port(bridge_name, vif):
+     args = [vsctl, "--timeout=30", "add-port", bridge_name, vif.vif_name]
+     args += make_vswitch_external_ids(vif)
+-    run(ON_ERROR_FAIL, args)
++    run(ON_ERROR_FAIL_NO_DATAERR, args)
+     set_xs_ofport_path(vif)
+     setup_pvs_proxy_rules(vif, "add")
+ 
+diff --git a/ocaml/xenopsd/scripts/test_common_py.py b/ocaml/xenopsd/scripts/test_common_py.py
+index 4726ccf29..f28ac0665 100644
+--- a/ocaml/xenopsd/scripts/test_common_py.py
++++ b/ocaml/xenopsd/scripts/test_common_py.py
+@@ -2,7 +2,9 @@
+ import unittest
+ from unittest import mock
+ 
+-from common import ON_ERROR_FAIL, ON_ERROR_LOG, run
++from os import EX_DATAERR
++
++from common import ON_ERROR_FAIL, ON_ERROR_FAIL_NO_DATAERR, ON_ERROR_LOG, run
+ 
+ 
+ class TestRun(unittest.TestCase):
+@@ -29,3 +31,22 @@ class TestRun(unittest.TestCase):
+         self.assertIn(
+             'bad command exitted with 1: some error\n',
+             [c.args[0] for c in mock_syslog.call_args_list])
++
++    @mock.patch('common.send_to_syslog')
++    @mock.patch('common.doexec')
++    def test_run_on_error_fail_no_dataerr_exists(self, mock_doexec, mock_syslog):
++        mock_doexec.return_value = self._failed_process(EX_DATAERR)
++        run(ON_ERROR_FAIL_NO_DATAERR, ['dataerr command'])
++        self.assertIn(
++            'dataerr command exitted with EX_DATAERR (ignored): some error\n',
++            [c.args[0] for c in mock_syslog.call_args_list])
++
++    @mock.patch('common.send_to_syslog')
++    @mock.patch('common.doexec')
++    def test_run_on_error_fail_no_dataerr_standard_failure(self, mock_doexec, mock_syslog):
++        mock_doexec.return_value = self._failed_process()
++        with self.assertRaises(SystemExit):
++            run(ON_ERROR_FAIL_NO_DATAERR, ['bad command'])
++        self.assertIn(
++            'FATAL: bad command exitted with 1: some error\n',
++            [c.args[0] for c in mock_syslog.call_args_list])

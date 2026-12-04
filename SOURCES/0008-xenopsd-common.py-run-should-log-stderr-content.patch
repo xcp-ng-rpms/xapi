@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sebastien Rodot <sebastien.rodot@vates.tech>
+Date: Fri, 13 Nov 2026 18:15:29 +0100
+Subject: [PATCH] xenopsd: common.py: run() should log stderr content
+
+`stderr` is the `proc.stderr` file object, so the log line says `<_io.TextIOWrapper name=5 ...>`.
+Use `stderr.read()` instead of.
+
+Signed-off-by: Sebastien Rodot <sebastien.rodot@vates.tech>
+(cherry picked from commit 3f3ad781ddf1190c9785351701294f725197e105)
+---
+ ocaml/xenopsd/scripts/common.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/ocaml/xenopsd/scripts/common.py b/ocaml/xenopsd/scripts/common.py
+index 26adb00c0..194e58a4f 100755
+--- a/ocaml/xenopsd/scripts/common.py
++++ b/ocaml/xenopsd/scripts/common.py
+@@ -53,9 +53,9 @@ def run(on_error, args):
+     (rc, stdout, stderr) = doexec(args)
+     if rc != 0:
+         if on_error == ON_ERROR_FAIL:
+-             send_to_syslog("FATAL: %s exitted with %d: %s" % (" ".join(args), rc, stderr))
++             send_to_syslog("FATAL: %s exitted with %d: %s" % (" ".join(args), rc, stderr.read()))
+              sys.exit(1)
+-        send_to_syslog("%s exitted with %d: %s" % (" ".join(args), rc, stderr))
++        send_to_syslog("%s exitted with %d: %s" % (" ".join(args), rc, stderr.read()))
+         if on_error != ON_ERROR_LOG:
+              send_to_syslog("... and an unrecognised on_error code was used (%d)" % on_error)
+ 
