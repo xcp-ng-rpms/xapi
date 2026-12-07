@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Olivier Lambert <olivier.lambert@vates.tech>
+Date: Wed, 11 Nov 2026 15:03:06 +0000
+Subject: [PATCH] xapi-domains: unplug the PBDs before blkdeactivate runs on
+ shutdown
+
+On shutdown, lvm2's blk-availability.service (blkdeactivate) and the
+ExecStop of xapi-domains.service (host-prepare-for-poweroff, which
+unplugs the PBDs) were not ordered and ran concurrently. A vgchange
+from blkdeactivate keeps the PVs open while it scans them: an SR detach
+running meanwhile could not remove its multipath map and failed with
+"map in use".
+
+Order xapi-domains after blk-availability so that it is stopped first.
+
+Signed-off-by: Olivier Lambert <olivier.lambert@vates.tech>
+(cherry picked from commit 42db75a49f2d0dda1e09ade74d10f6857c841f5a)
+---
+ scripts/xapi-domains.service | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/scripts/xapi-domains.service b/scripts/xapi-domains.service
+index 959b31cf3..5f0734cc9 100644
+--- a/scripts/xapi-domains.service
++++ b/scripts/xapi-domains.service
+@@ -4,6 +4,8 @@ Requires=proc-xen.mount
+ Wants=xapi-init-complete.target
+ # xapi.service is needed for shutdown ordering
+ After=remote-fs.target xapi-init-complete.target xapi.service
++# PBDs must be unplugged before blkdeactivate deactivates the block devices
++After=blk-availability.service
+ 
+ [Service]
+ Type=oneshot

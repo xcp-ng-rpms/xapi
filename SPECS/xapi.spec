@@ -196,6 +196,10 @@ Patch1037: 0037-HA-do-not-try-to-start-snapshots-and-templates.patch
 # Merged upstream: https://github.com/xapi-project/xen-api/pull/7416
 Patch1038: 0038-tunnel-fix-PIF_CONFIGURATION_ERROR-race-during-VXLAN.patch
 
+# Fix PBDs not being unplugged due to services ordered incorrectly on shutdown
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7399
+Patch1039: 0039-xapi-domains-unplug-the-PBDs-before-blkdeactivate-ru.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1608,6 +1612,7 @@ Coverage files from unit tests
 - Restore VDI.resize_online, supported when the storage backend exposes it
 - XCPNG-4088: Fix HA trying to start snapshots and templates
 - XCPNG-4118: Fix PIF_CONFIGURATION_ERROR error caused by simultaneous VXLAN network delete calls
+- Fix PBDs not being unplugged due to services ordered incorrectly on shutdown
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
