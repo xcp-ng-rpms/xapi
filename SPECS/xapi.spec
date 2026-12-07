@@ -183,6 +183,11 @@ Patch1033: 0033-xenopsd-device-Additional-checks-for-platform-hvm_se.patch
 # Defense-in-depth patch for IPv6 configurations
 Patch1034: 0034-nm-No-link-local-addresses-for-None.patch
 
+# VDI.resize_online API re-instatement
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7211
+Patch1035: 0035-CP-314075-restore-VDI.resize_online-for-online-VDI-r.patch
+Patch1036: 0036-CP-314075-allow-reintroduction-of-removed-lifecycle-.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1592,6 +1597,7 @@ Coverage files from unit tests
 - Fix rare issues in the NBD code used during storage migrations
 - XCPNG-4175: Defense-in-depth fix for confused deputy (Xen Orchestra) setting platform:hvm_serial
 - Defense-in-depth fix for VMs being able to reach the host on interfaces with IPv6 enabled
+- Restore VDI.resize_online, supported when the storage backend exposes it
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
