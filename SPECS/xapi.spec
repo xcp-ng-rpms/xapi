@@ -176,6 +176,10 @@ Patch1031: 0031-xenopsd-setup-vif-rules-ensure-OpenFlow10-commands-a.patch
 # Posted upstream: https://github.com/xapi-project/xen-api/pull/7272
 Patch1032: 0032-libs-vhd-Use-separate-buffers-for-footer-header-and-.patch
 
+# XCPNG-4175: Defense-in-depth patch for platform:hvm_serial
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7439
+Patch1033: 0033-xenopsd-device-Additional-checks-for-platform-hvm_se.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1583,6 +1587,7 @@ Coverage files from unit tests
 %changelog
 * Mon Dec 07 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.2
 - Fix rare issues in the NBD code used during storage migrations
+- XCPNG-4175: Defense-in-depth fix for confused deputy (Xen Orchestra) setting platform:hvm_serial
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
