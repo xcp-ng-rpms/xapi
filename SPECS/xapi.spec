@@ -28,7 +28,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.1.23
-Release: 2%{?xsrel}.1%{?dist}
+Release: 2%{?xsrel}.2%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -555,6 +555,7 @@ developing applications that use forkexecd.
 Summary:        xapi storage interface (Python3)
 Provides:       xapi-storage = %{version}-%{release}
 Obsoletes:      xapi-storage < %{version}-%{release}
+Obsoletes:      python2-xapi-storage <= 24.19.2-1.10
 
 Requires: python3-six
 BuildRequires: python3-devel
@@ -1577,6 +1578,9 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Mon Dec 07 2026 Philippe Coval <philippe.coval@vates.tech> - 26.1.23-2.2
+- Remove python2-xapi-storage no more used since py3
+
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
 - Fix issue with duplicate SM plugins registered breaking SR functionality
