@@ -180,6 +180,9 @@ Patch1032: 0032-libs-vhd-Use-separate-buffers-for-footer-header-and-.patch
 # Merged upstream: https://github.com/xapi-project/xen-api/pull/7439
 Patch1033: 0033-xenopsd-device-Additional-checks-for-platform-hvm_se.patch
 
+# Defense-in-depth patch for IPv6 configurations
+Patch1034: 0034-nm-No-link-local-addresses-for-None.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1588,6 +1591,7 @@ Coverage files from unit tests
 * Mon Dec 07 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.2
 - Fix rare issues in the NBD code used during storage migrations
 - XCPNG-4175: Defense-in-depth fix for confused deputy (Xen Orchestra) setting platform:hvm_serial
+- Defense-in-depth fix for VMs being able to reach the host on interfaces with IPv6 enabled
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384

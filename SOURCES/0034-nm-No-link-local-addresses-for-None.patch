@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrii Sultanov <andriy.sultanov@vates.tech>
+Date: Mon, 7 Dec 2026 13:01:51 +0000
+Subject: [PATCH] nm: No link-local addresses for None
+
+IPv6-configure-mode=None should imply no IPv6 addresses
+
+Signed-off-by: Sebastien Rodot <sebastien.rodot@vates.tech>
+---
+ ocaml/xapi/nm.ml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/ocaml/xapi/nm.ml b/ocaml/xapi/nm.ml
+index 69a6277ab..18ab25d72 100644
+--- a/ocaml/xapi/nm.ml
++++ b/ocaml/xapi/nm.ml
+@@ -607,7 +607,7 @@ let bring_pif_up ~__context ?(management_interface = false) (pif : API.ref_PIF)
+               let ipv6_conf, ipv6_gateway =
+                 match rc.API.pIF_ipv6_configuration_mode with
+                 | `None ->
+-                    (Linklocal6, None)
++                    (None6, None)
+                 | `DHCP ->
+                     (DHCP6, None)
+                 | `Autoconf ->
