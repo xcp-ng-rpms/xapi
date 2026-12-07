@@ -148,20 +148,18 @@ Patch1022: 0022-XCPNG-736-Accept-server-certificates-signed-with-SHA.patch
 Patch1023: 0023-storage_access-Remove-duplicate-SM-records.patch
 Patch1024: 0024-CA-432792-Tag-the-mirror-leaf-VDI-through-the-destin.patch
 
+# In v26.1.25 upstream
 # XCPNG-3914: Fix incomplete VDI cleanup when HA is disabled while host is fenced
-# Merged upstream
 Patch1025: 0025-Release-leftover-HA-static-VDIs-when-HA-is-disabled-.patch
-
 # XCPNG-3991: Fix Host.evacuate getting stuck due to losing track of an event in some cases
-# Merged upstream
 Patch1026: 0026-xapi-client-tasks-keep-updated-classes-in-wait_for_a.patch
 
 # XCPNG-3898: Performance optimization for storage migrations with snapshots
-# Posted upstream: https://github.com/xapi-project/xen-api/pull/7349
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7349
 Patch1027: 0027-XCPNG-3898-Copy-snapshots-before-their-overlays.patch
 
 # Fix pool.join breaking due to dangling ref
-# Posted upstream: https://github.com/xapi-project/xen-api/pull/7365
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7365
 Patch1028: 0028-xapi_pool-Handle-dangling-Host.local_cache_sr-on-poo.patch
 
 # Fix for VM.revert for storage testing of VDI.revert
