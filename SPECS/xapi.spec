@@ -200,6 +200,10 @@ Patch1038: 0038-tunnel-fix-PIF_CONFIGURATION_ERROR-race-during-VXLAN.patch
 # Merged upstream: https://github.com/xapi-project/xen-api/pull/7399
 Patch1039: 0039-xapi-domains-unplug-the-PBDs-before-blkdeactivate-ru.patch
 
+# XCPNG-4095: Fix the No_VDI error interrupting detach of leaked VBDs
+# Posted upstream: https://github.com/xapi-project/xen-api/pull/7454
+Patch1040: 0040-storage-Fix-the-No_VDI-handler-on-deactivate-detach.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1613,6 +1617,7 @@ Coverage files from unit tests
 - XCPNG-4088: Fix HA trying to start snapshots and templates
 - XCPNG-4118: Fix PIF_CONFIGURATION_ERROR error caused by simultaneous VXLAN network delete calls
 - Fix PBDs not being unplugged due to services ordered incorrectly on shutdown
+- XCPNG-4095: Fix the No_VDI error interrupting detach of leaked VBDs
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384

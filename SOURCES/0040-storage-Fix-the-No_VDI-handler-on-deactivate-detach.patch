@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jon Sands <jon.sands@vates.tech>
+Date: Fri, 4 Dec 2026 00:45:16 -0500
+Subject: [PATCH] storage: Fix the No_VDI handler on deactivate/detach
+
+Storage_smapiv1_wrapper has a handler that lets Deactivate and Detach
+carry on "as if successful" when the VDI no longer exists in the
+database. It matches Storage_error (Internal_error
+"Storage_access.No_VDI"), which is how the error looked when the
+wrapper sat in front of the Mux and SMAPIv1 errors reached it through
+the storage RPC layer.
+
+Since the wrapper was pushed down to wrap the SMAPIv1 implementation
+directly, the exception raised by find_vdi reaches it unconverted, as
+Storage_utils.No_VDI (the exception has also moved out of
+Storage_access since). The handler never matches, so deactivating or
+detaching a datapath whose VDI is gone fails, and the RPC layer then
+reports it as Storage_error (Internal_error "Storage_utils.No_VDI").
+
+Seen on XCP-ng 8.3: VM.shutdown of a domain whose VDI had already been
+destroyed failed with that error and left the datapath behind, and
+vbd-unplug of leftover backup snapshots attached to dom0 fails the
+same way.
+
+Match the exception itself, as raised by Storage_utils.find_vdi.
+
+Fixes: 0dccdbbb97 ("Push Storage_impl down to only wrap SMAPIv1 calls")
+Signed-off-by: Jon Sands <jon.sands@vates.tech>
+(cherry picked from commit 0e87f60d0f8fff9f680016ec73447d3e0fe00421)
+---
+ ocaml/xapi/storage_smapiv1_wrapper.ml | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/ocaml/xapi/storage_smapiv1_wrapper.ml b/ocaml/xapi/storage_smapiv1_wrapper.ml
+index c344f1d25..4fffbca31 100644
+--- a/ocaml/xapi/storage_smapiv1_wrapper.ml
++++ b/ocaml/xapi/storage_smapiv1_wrapper.ml
+@@ -444,8 +444,7 @@ functor
+             Sr.add_or_replace vdi new_vdi_t sr_t ;
+             new_vdi_t
+           with
+-          | Storage_interface.Storage_error
+-              (Internal_error "Storage_access.No_VDI") as e
++          | Storage_utils.No_VDI as e
+             when op = Vdi_automaton.Deactivate || op = Vdi_automaton.Detach ->
+               error
+                 "Storage_smapiv1_wrapper: caught exception %s while doing %s . \
