@@ -192,6 +192,10 @@ Patch1036: 0036-CP-314075-allow-reintroduction-of-removed-lifecycle-.patch
 # Merged upstream: https://github.com/xapi-project/xen-api/pull/7405
 Patch1037: 0037-HA-do-not-try-to-start-snapshots-and-templates.patch
 
+# XCPNG-4118: Fix error caused by simultaneous VXLAN network delete calls
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7416
+Patch1038: 0038-tunnel-fix-PIF_CONFIGURATION_ERROR-race-during-VXLAN.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1603,6 +1607,7 @@ Coverage files from unit tests
 - Defense-in-depth fix for VMs being able to reach the host on interfaces with IPv6 enabled
 - Restore VDI.resize_online, supported when the storage backend exposes it
 - XCPNG-4088: Fix HA trying to start snapshots and templates
+- XCPNG-4118: Fix PIF_CONFIGURATION_ERROR error caused by simultaneous VXLAN network delete calls
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
