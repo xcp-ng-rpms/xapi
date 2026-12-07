@@ -28,7 +28,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.1.23
-Release: 2%{?xsrel}.1%{?dist}
+Release: 2%{?xsrel}.2%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -171,6 +171,10 @@ Patch1029: 0029-xapi_vm_snapshot-Clone-VBDs-even-for-reverted-VDIs-i.patch
 # sdn-controller reliability fixes
 Patch1030: 0030-xenopsd-setup-vif-rules-error-out-on-failure-to-call.patch
 Patch1031: 0031-xenopsd-setup-vif-rules-ensure-OpenFlow10-commands-a.patch
+
+# Fix for Patch1014 from upstream review
+# Posted upstream: https://github.com/xapi-project/xen-api/pull/7272
+Patch1032: 0032-libs-vhd-Use-separate-buffers-for-footer-header-and-.patch
 
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
@@ -1577,6 +1581,9 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Mon Dec 07 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.2
+- Fix rare issues in the NBD code used during storage migrations
+
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
 - Fix issue with duplicate SM plugins registered breaking SR functionality
