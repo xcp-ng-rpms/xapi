@@ -189,7 +189,6 @@ BuildRequires: systemd-devel
 BuildRequires: pciutils-devel
 BuildRequires: xen-dom0-libs-devel
 BuildRequires: xxhash-devel
-BuildRequires: sm
 BuildRequires: xen-ocaml-devel
 BuildRequires: blktap-devel
 BuildRequires: openssl-devel
