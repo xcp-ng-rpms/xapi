@@ -202,6 +202,12 @@ Patch1039: 0039-xapi-domains-unplug-the-PBDs-before-blkdeactivate-ru.patch
 # Posted upstream: https://github.com/xapi-project/xen-api/pull/7454
 Patch1040: 0040-storage-Fix-the-No_VDI-handler-on-deactivate-detach.patch
 
+# XCPNG-4027: Storage fixes
+# Posted upstream: https://github.com/xapi-project/xen-api/pull/7369
+Patch1041: 0041-storage_smapiv1-Don-t-fail-on-duplicate-other_config.patch
+Patch1042: 0042-storage_access-Detach-datapath-on-activation-failure.patch
+Patch1043: 0043-storage-Clear-stale-VDIs-on-the-same-DP-during-attac.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1616,6 +1622,9 @@ Coverage files from unit tests
 - XCPNG-4118: Fix PIF_CONFIGURATION_ERROR error caused by simultaneous VXLAN network delete calls
 - Fix PBDs not being unplugged due to services ordered incorrectly on shutdown
 - XCPNG-4095: Fix the No_VDI error interrupting detach of leaked VBDs
+- XCPNG-4027: Fix Duplicate_key error caused by simultaneous VBD unplugs for the same VDI running on different hosts
+- XCPNG-4027: Detach datapath after an activation failure instead of leaving a stale one
+- XCPNG-4027: Clear stale datapaths when attaching a VBD, avoiding "Expected 0 or 1 VDI with datapath, got 2" errors
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384

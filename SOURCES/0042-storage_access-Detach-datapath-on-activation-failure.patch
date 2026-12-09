@@ -1,0 +1,120 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrii Sultanov <andriy.sultanov@vates.tech>
+Date: Tue, 27 Oct 2026 11:02:20 +0000
+Subject: [PATCH] storage_access: Detach datapath on activation failure
+
+XCP-ng uses VBDs in dom0 for some use-cases, and failures can result in
+leftover datapaths breaking unrelated VBDs.
+
+To help avoid this, if attach succeeded but activate failed, detach
+the dom0 VBD. This requires reordering the functions so that
+attach_and_activate can call deactivate_and_detach.
+
+Details of this issue:
+
+This script can be used to check for leftover datapaths:
+
+    $ cat check_datapath.py
+    import json
+    d = json.load(open('/var/run/nonpersistent/xapi/storage.db'))
+    claims = {}
+    for sr, srv in d['host']['srs'].items():
+        for vdi, vv in (srv.get('vdis') or {}).items():
+            for dp, state in (vv.get('dps') or {}).items():
+                claims.setdefault(dp, []).append((sr, vdi, state))
+    for dp, owners in sorted(claims.items()):
+        print(dp, '  <-- DUPLICATE' if len(owners) > 1 else '')
+        for sr, vdi, state in owners:
+            print('    ', sr, vdi, state)
+
+The following sequence simulates a failure to activate a VBD and shows how two
+VBDs using the same datapath results in further errors down the line:
+
+    $ touch /tmp/fist_blktap_activate_inject_failure
+    $ xe vbd-plug uuid=$FIRST_VBD_UUID
+    Error code: SR_BACKEND_FAILURE_1200
+    Error parameters: , injected failure,
+
+    $ rm -f /tmp/fist_blktap_activate_inject_failure
+    $ python3 check_datapath.py
+    vbd/0/xvda
+         1d4a39c0-5029-a134-77c1-b189d2e60dfc 6016c6ad-1101-4d0a-bc32-bc9604d930ab ['Attached', 'RW']
+
+    $ xe vbd-destroy uuid=$FIRST_VBD_UUID
+    $ xe vbd-plug uuid=$SECOND_VBD_UUID
+    $ python3 check_datapath.py
+    vbd/0/xvda   <-- DUPLICATE
+         1d4a39c0-5029-a134-77c1-b189d2e60dfc 7ceaa7c6-4c51-4536-9c84-7d25d11e3698 ['Activated', 'RW']
+         1d4a39c0-5029-a134-77c1-b189d2e60dfc 6016c6ad-1101-4d0a-bc32-bc9604d930ab ['Attached', 'RW']
+
+    $ xe vbd-unplug uuid=$SECOND_VBD_UUID
+    message: Expected 0 or 1 VDI with datapath, had 2
+
+Only reboots will fix this, otherwise the storage.db needs to be manually
+modified to drop the stale entry.
+
+Signed-off-by: Andrii Sultanov <andriy.sultanov@vates.tech>
+---
+ ocaml/xapi/storage_access.ml | 38 ++++++++++++++++++++++--------------
+ 1 file changed, 23 insertions(+), 15 deletions(-)
+
+diff --git a/ocaml/xapi/storage_access.ml b/ocaml/xapi/storage_access.ml
+index af14b153d..f96accf64 100644
+--- a/ocaml/xapi/storage_access.ml
++++ b/ocaml/xapi/storage_access.ml
+@@ -647,6 +647,20 @@ let reset ~__context ~vm =
+         (System_domains.pbd_of_vm ~__context ~vm)
+   )
+ 
++(** [deactivate_and_detach __context vbd domid] idempotent function which ensures
++    that any attached or activated VDI gets properly deactivated and detached. *)
++let deactivate_and_detach ~__context ~vbd ~domid =
++  transform_storage_exn (fun () ->
++      (* It suffices to destroy the datapath: any attached or activated VDIs will be
++         			   automatically detached and deactivated. *)
++      on_vdi ~__context ~vbd ~domid (fun rpc dbg dp _sr _vdi ->
++          let module C = Storage_interface.StorageAPI (Idl.Exn.GenClient (struct
++            let rpc = rpc
++          end)) in
++          C.DP.destroy dbg dp false
++      )
++  )
++
+ (** [attach_and_activate __context vbd domid f] calls [f attach_info] where
+     [attach_info] is the result of attaching a VDI which is also activated.
+     This should be used everywhere except the migrate code, where we want fine-grained
+@@ -660,25 +674,19 @@ let attach_and_activate ~__context ~vbd ~domid f =
+           end)) in
+           let vm = Storage_interface.Vm.of_string (string_of_int domid) in
+           let attach_info = C.VDI.attach3 dbg dp sr vdi vm read_write in
+-          C.VDI.activate3 dbg dp sr vdi vm ;
++          (* If activate fails, remove the still-attached datapath *)
++          ( try C.VDI.activate3 dbg dp sr vdi vm
++            with first_error ->
++              Helpers.log_exn_continue
++                "detaching a VDI that failed to be activated"
++                (fun () -> deactivate_and_detach ~__context ~vbd ~domid)
++                () ;
++              raise first_error
++          ) ;
+           f attach_info
+       )
+   )
+ 
+-(** [deactivate_and_detach __context vbd domid] idempotent function which ensures
+-    that any attached or activated VDI gets properly deactivated and detached. *)
+-let deactivate_and_detach ~__context ~vbd ~domid =
+-  transform_storage_exn (fun () ->
+-      (* It suffices to destroy the datapath: any attached or activated VDIs will be
+-         			   automatically detached and deactivated. *)
+-      on_vdi ~__context ~vbd ~domid (fun rpc dbg dp _sr _vdi ->
+-          let module C = Storage_interface.StorageAPI (Idl.Exn.GenClient (struct
+-            let rpc = rpc
+-          end)) in
+-          C.DP.destroy dbg dp false
+-      )
+-  )
+-
+ let diagnostics ~__context =
+   let dbg = Context.get_task_id __context |> Ref.string_of in
+   String.concat "\n"

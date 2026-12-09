@@ -1,0 +1,240 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrii Sultanov <andriy.sultanov@vates.tech>
+Date: Tue, 8 Dec 2026 11:39:16 +0000
+Subject: [PATCH] storage: Clear stale VDIs on the same DP during attach for
+ SMAPIv1
+
+Previous commit fixed one of the causes of "stale" VDIs taking up datapaths:
+activation failure. There are, however, probably more ways these can happen.
+Additionally, already existing stale datapaths need to be cleaned up.
+
+This commit verifies if any other "stale" VDIs are using the same DP before
+VDI.attach. If so, it will invoke the new DP.destroy_stale call, which only
+removes attached-but-not-activated datapaths.
+
+This is done at attach time to cover all possible reasons for occurrence of
+such a stale datapath. The clean-up needs to be done before the new datapath is
+attached, since the rest of the module assumes only 0 or 1 VDIs use a datapath
+at the same time.
+
+This should be safe to do, since xapi already let the VBD be created (so it
+thinks its device is not in use), and the datapath is not activated.
+
+SMAPIv3 does not have this issue, so only call destroy_stale for SMAPIv1.
+
+Signed-off-by: Andrii Sultanov <andriy.sultanov@vates.tech>
+---
+ ocaml/xapi-idl/storage/storage_interface.ml | 30 +++++++++++++++++
+ ocaml/xapi-idl/storage/storage_skeleton.ml  |  3 ++
+ ocaml/xapi-storage-script/main.ml           |  1 +
+ ocaml/xapi/storage_mux.ml                   | 27 ++++++++++++++-
+ ocaml/xapi/storage_smapiv1_wrapper.ml       | 37 +++++++++++++++++----
+ 5 files changed, 91 insertions(+), 7 deletions(-)
+
+diff --git a/ocaml/xapi-idl/storage/storage_interface.ml b/ocaml/xapi-idl/storage/storage_interface.ml
+index 94c2bec77..6a0a77adc 100644
+--- a/ocaml/xapi-idl/storage/storage_interface.ml
++++ b/ocaml/xapi-idl/storage/storage_interface.ml
+@@ -564,6 +564,23 @@ module StorageAPI (R : RPC) = struct
+         ]
+         (dbg_p @-> dp_p @-> allow_leak_p @-> returning unit_p err)
+ 
++    let destroy_stale =
++      let allow_leak_p = Param.mk ~name:"allow_leak" Types.bool in
++      declare "DP.destroy_stale"
++        [
++          "[DP.destroy_stale dbg id sr vdi vm allow_leak]: frees any resources \
++           associated with [id] and destroys it only if it's stale (attached \
++           but not activated)"
++        ]
++        (dbg_p
++        @-> dp_p
++        @-> sr_p
++        @-> vdi_p
++        @-> vm_p
++        @-> allow_leak_p
++        @-> returning unit_p err
++        )
++
+     let destroy2 =
+       let allow_leak_p = Param.mk ~name:"allow_leak" Types.bool in
+       declare "DP.destroy2"
+@@ -1441,6 +1458,16 @@ module type Server_impl = sig
+ 
+     val destroy : context -> dbg:debug_info -> dp:dp -> allow_leak:bool -> unit
+ 
++    val destroy_stale :
++         context
++      -> dbg:debug_info
++      -> dp:dp
++      -> sr:sr
++      -> vdi:vdi
++      -> vm:vm
++      -> allow_leak:bool
++      -> unit
++
+     val destroy2 :
+          context
+       -> dbg:debug_info
+@@ -1768,6 +1795,9 @@ module Server (Impl : Server_impl) () = struct
+     S.DP.destroy2 (fun dbg dp sr vdi vm allow_leak ->
+         Impl.DP.destroy2 () ~dbg ~dp ~sr ~vdi ~vm ~allow_leak
+     ) ;
++    S.DP.destroy_stale (fun dbg dp sr vdi vm allow_leak ->
++        Impl.DP.destroy_stale () ~dbg ~dp ~sr ~vdi ~vm ~allow_leak
++    ) ;
+     S.DP.attach_info (fun dbg sr vdi dp vm ->
+         Impl.DP.attach_info () ~dbg ~sr ~vdi ~dp ~vm
+     ) ;
+diff --git a/ocaml/xapi-idl/storage/storage_skeleton.ml b/ocaml/xapi-idl/storage/storage_skeleton.ml
+index e92e30024..2d96be41f 100644
+--- a/ocaml/xapi-idl/storage/storage_skeleton.ml
++++ b/ocaml/xapi-idl/storage/storage_skeleton.ml
+@@ -39,6 +39,9 @@ module DP = struct
+   let destroy2 ctx ~dbg ~dp ~sr ~vdi ~vm ~allow_leak =
+     Storage_interface.unimplemented __FUNCTION__
+ 
++  let destroy_stale ctx ~dbg ~dp ~sr ~vdi ~vm ~allow_leak =
++    Storage_interface.unimplemented __FUNCTION__
++
+   let attach_info ctx ~dbg ~sr ~vdi ~dp ~vm =
+     Storage_interface.unimplemented __FUNCTION__
+ 
+diff --git a/ocaml/xapi-storage-script/main.ml b/ocaml/xapi-storage-script/main.ml
+index 1b72d5a8f..ac951bc43 100644
+--- a/ocaml/xapi-storage-script/main.ml
++++ b/ocaml/xapi-storage-script/main.ml
+@@ -2012,6 +2012,7 @@ let bind ~volume_script_dir =
+ 
+   let module DP = DPImpl (RuntimeMeta) in
+   S.DP.destroy2 DP.dp_destroy2 ;
++  S.DP.destroy_stale (u "DP.destroy_stale") ;
+   S.DP.attach_info DP.dp_attach_info_impl ;
+ 
+   let module DATA = DATAImpl (RuntimeMeta) in
+diff --git a/ocaml/xapi/storage_mux.ml b/ocaml/xapi/storage_mux.ml
+index e007d279c..a5b945ea2 100644
+--- a/ocaml/xapi/storage_mux.ml
++++ b/ocaml/xapi/storage_mux.ml
+@@ -143,6 +143,16 @@ module Mux = struct
+   module DP = struct
+     let create _context ~dbg:_ ~id = id
+ 
++    let destroy_stale _context ~dbg ~dp ~sr ~vdi ~vm ~allow_leak =
++      with_dbg ~name:"DP.destroy_stale" ~dbg @@ fun di ->
++      info "DP.destroy_stale dbg:%s dp:%s sr:%s vdi:%s allow_leak:%b" dbg dp
++        (s_of_sr sr) (s_of_vdi vdi) allow_leak ;
++      let module C = StorageAPI (Idl.Exn.GenClient (struct
++        let rpc = of_sr sr
++      end)) in
++      C.DP.destroy_stale (Debug_info.to_string di) dp sr vdi vm allow_leak ;
++      DP_info.delete dp
++
+     let destroy2 _context ~dbg ~dp ~sr ~vdi ~vm ~allow_leak =
+       with_dbg ~name:"DP.destroy2" ~dbg @@ fun di ->
+       info "DP.destroy2 dbg:%s dp:%s sr:%s vdi:%s vm:%s allow_leak:%b" dbg dp
+@@ -600,8 +610,23 @@ module Mux = struct
+       let module C = StorageAPI (Idl.Exn.GenClient (struct
+         let rpc = of_sr sr
+       end)) in
++      let dbg = Debug_info.to_string di in
++      (* Check if there are stale VDIs using this DP, remove them *)
++      ( try
++          match DP_info.read dp with
++          | Some info when sr <> info.sr || vdi <> info.vdi ->
++              if smapi_version_of_sr info.sr = SMAPIv1 then
++                DP.destroy_stale () ~dbg ~dp ~sr:info.sr ~vdi:info.vdi
++                  ~vm:info.vm ~allow_leak:false
++          | _ ->
++              ()
++        with e ->
++          warn "Ignoring exception: %s while trying to destroy stale datapaths"
++            (ExnHelper.string_of_exn e)
++      ) ;
++
+       DP_info.write dp DP_info.{sr; vdi; vm; read_write} ;
+-      C.VDI.attach3 (Debug_info.to_string di) dp sr vdi vm read_write
++      C.VDI.attach3 dbg dp sr vdi vm read_write
+ 
+     let activate () ~dbg ~dp ~sr ~vdi =
+       with_dbg ~name:"VDI.activate" ~dbg @@ fun di ->
+diff --git a/ocaml/xapi/storage_smapiv1_wrapper.ml b/ocaml/xapi/storage_smapiv1_wrapper.ml
+index 4fffbca31..bc687ada5 100644
+--- a/ocaml/xapi/storage_smapiv1_wrapper.ml
++++ b/ocaml/xapi/storage_smapiv1_wrapper.ml
+@@ -575,7 +575,7 @@ functor
+               )
+               (Sr.find vdi sr_t)
+ 
+-      (* Attempt to clear leaked datapaths associed with this vdi *)
++      (* Attempt to clear leaked datapaths associated with this vdi *)
+       let remove_datapaths_andthen_nolock context ~dbg ~sr ~vdi ?vm which next =
+         let dpv =
+           match Host.find sr !Host.host with
+@@ -971,7 +971,8 @@ functor
+       (** [destroy_sr context dp sr allow_leak vdi_already_locked] attempts to free
+         		    the resources associated with [dp] in [sr]. If [vdi_already_locked] then
+         		    it is assumed that all VDIs are already locked. *)
+-      let destroy_sr context ~dbg ~dp ~sr ~sr_t ~allow_leak vdi_already_locked =
++      let destroy_sr context ~dbg ~dp ~sr ~sr_t ~allow_leak
++          ?(only_stale = false) vdi_already_locked =
+         (* Every VDI in use by this session should be detached and deactivated
+            This code makes the assumption that a datapath is only on 0 or 1 VDIs. However, it retains debug code (identified below) to verify this.
+            It also assumes that the VDIs associated with a datapath don't change during its execution - again it retains debug code to verify this.
+@@ -1024,8 +1025,24 @@ functor
+               locker vdi (fun () ->
+                   try
+                     let vm = Vdi.get_dp_vm dp vdi_t in
+-                    VDI.destroy_datapath_nolock context ~dbg ~dp ~sr ~vdi ~vm
+-                      ~allow_leak ;
++                    (* If [only_stale], only remove non-live datapaths
++                       (attached but not activated). To avoid TOCTOU issues,
++                       re-check the VDI state under the lock () *)
++                    if only_stale then
++                      match Sr.find vdi sr_t with
++                      | Some vdi_t -> (
++                        match Vdi.get_dp_state dp vdi_t with
++                        | Vdi_automaton.Attached _ ->
++                            VDI.destroy_datapath_nolock context ~dbg ~dp ~sr
++                              ~vdi ~vm ~allow_leak
++                        | _ ->
++                            ()
++                      )
++                      | _ ->
++                          ()
++                    else
++                      VDI.destroy_datapath_nolock context ~dbg ~dp ~sr ~vdi ~vm
++                        ~allow_leak ;
+                     None
+                   with e -> Some e
+               )
+@@ -1078,12 +1095,13 @@ functor
+         ) ;
+         failure
+ 
+-      let destroy' context ~dbg ~dp ~allow_leak =
++      let destroy' ?only_stale context ~dbg ~dp ~allow_leak =
+         info "DP.destroy dbg:%s dp:%s allow_leak:%b" dbg dp allow_leak ;
+         let failures =
+           Host.list !Host.host
+           |> List.filter_map (fun (sr, sr_t) ->
+-              destroy_sr context ~dbg ~dp ~sr ~sr_t ~allow_leak false
++              destroy_sr context ~dbg ~dp ~sr ~sr_t ~allow_leak ?only_stale
++                false
+           )
+         in
+         match (failures, allow_leak) with
+@@ -1107,6 +1125,13 @@ functor
+         let dbg = Debug_info.to_string di in
+         destroy' context ~dbg ~dp ~allow_leak
+ 
++      let destroy_stale context ~dbg ~dp ~sr ~vdi ~vm:_ ~allow_leak =
++        with_dbg ~name:"DP.destroy_stale" ~dbg @@ fun di ->
++        info "DP.destroy_stale dbg:%s dp:%s sr:%s vdi:%s allow_leak:%b" dbg dp
++          (s_of_sr sr) (s_of_vdi vdi) allow_leak ;
++        let dbg = Debug_info.to_string di in
++        destroy' context ~dbg ~dp ~allow_leak ~only_stale:true
++
+       let diagnostics _context () =
+         let srs = Host.list !Host.host in
+         let of_sr (sr, sr_t) =
