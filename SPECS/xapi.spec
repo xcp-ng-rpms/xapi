@@ -208,6 +208,10 @@ Patch1041: 0041-storage_smapiv1-Don-t-fail-on-duplicate-other_config.patch
 Patch1042: 0042-storage_access-Detach-datapath-on-activation-failure.patch
 Patch1043: 0043-storage-Clear-stale-VDIs-on-the-same-DP-during-attac.patch
 
+# Wait for running migrations to finish when an evacuation fails instead of immediately aborting
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7414
+Patch1044: 0044-CA-433007-Wait-for-running-migrations-when-an-evacua.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1625,6 +1629,7 @@ Coverage files from unit tests
 - XCPNG-4027: Fix Duplicate_key error caused by simultaneous VBD unplugs for the same VDI running on different hosts
 - XCPNG-4027: Detach datapath after an activation failure instead of leaving a stale one
 - XCPNG-4027: Clear stale datapaths when attaching a VBD, avoiding "Expected 0 or 1 VDI with datapath, got 2" errors
+- Wait for running migrations to finish when an evacuation fails instead of immediately aborting
 
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
