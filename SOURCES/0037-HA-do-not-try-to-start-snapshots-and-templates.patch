@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guillaume Thouvenin <guillaume.thouvenin@vates.tech>
+Date: Fri, 13 Nov 2026 15:20:01 +0100
+Subject: [PATCH] HA: do not try to start snapshots and templates
+
+When the live set grows (for example when xapi starts on the master), XAPI
+tries to start all halted best-effort VMs, using Db.get_all_records.
+
+This list also contains snapshots and templates, because they copy
+ha_restart_priority from their VM. So XAPI tries to start them, they fail with
+VM_IS_SNAPSHOT or VM_IS_TEMPLATE. With many snapshots (for example from
+backups), this creates many useless tasks and error logs.
+
+Only consider real VMs: skip snapshots, templates and control domains in
+is_best_effort.
+
+Tracking-reference: XCPNG-4088
+Signed-off-by: Guillaume Thouvenin <guillaume.thouvenin@vates.tech>
+(cherry picked from commit c98bb57ed454d8cb9b05508895f4fd7a02eb4c10)
+---
+ ocaml/xapi/xapi_ha_vm_failover.ml | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/ocaml/xapi/xapi_ha_vm_failover.ml b/ocaml/xapi/xapi_ha_vm_failover.ml
+index be5f7c5ba..345406d09 100644
+--- a/ocaml/xapi/xapi_ha_vm_failover.ml
++++ b/ocaml/xapi/xapi_ha_vm_failover.ml
+@@ -1603,6 +1603,9 @@ let restart_auto_run_vms ~__context ~last_live_set ~live_set n =
+       let is_best_effort r =
+         r.API.vM_ha_restart_priority = Constants.ha_restart_best_effort
+         && r.API.vM_power_state = `Halted
++        && (not r.API.vM_is_a_snapshot)
++        && (not r.API.vM_is_a_template)
++        && not r.API.vM_is_control_domain
+       in
+       let resets =
+         !reset_vms

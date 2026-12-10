@@ -28,7 +28,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.1.23
-Release: 2%{?xsrel}.1%{?dist}
+Release: 2%{?xsrel}.2%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -148,20 +148,18 @@ Patch1022: 0022-XCPNG-736-Accept-server-certificates-signed-with-SHA.patch
 Patch1023: 0023-storage_access-Remove-duplicate-SM-records.patch
 Patch1024: 0024-CA-432792-Tag-the-mirror-leaf-VDI-through-the-destin.patch
 
+# In v26.1.25 upstream
 # XCPNG-3914: Fix incomplete VDI cleanup when HA is disabled while host is fenced
-# Merged upstream
 Patch1025: 0025-Release-leftover-HA-static-VDIs-when-HA-is-disabled-.patch
-
 # XCPNG-3991: Fix Host.evacuate getting stuck due to losing track of an event in some cases
-# Merged upstream
 Patch1026: 0026-xapi-client-tasks-keep-updated-classes-in-wait_for_a.patch
 
 # XCPNG-3898: Performance optimization for storage migrations with snapshots
-# Posted upstream: https://github.com/xapi-project/xen-api/pull/7349
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7349
 Patch1027: 0027-XCPNG-3898-Copy-snapshots-before-their-overlays.patch
 
 # Fix pool.join breaking due to dangling ref
-# Posted upstream: https://github.com/xapi-project/xen-api/pull/7365
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7365
 Patch1028: 0028-xapi_pool-Handle-dangling-Host.local_cache_sr-on-poo.patch
 
 # Fix for VM.revert for storage testing of VDI.revert
@@ -171,6 +169,48 @@ Patch1029: 0029-xapi_vm_snapshot-Clone-VBDs-even-for-reverted-VDIs-i.patch
 # sdn-controller reliability fixes
 Patch1030: 0030-xenopsd-setup-vif-rules-error-out-on-failure-to-call.patch
 Patch1031: 0031-xenopsd-setup-vif-rules-ensure-OpenFlow10-commands-a.patch
+
+# Fix for Patch1014 from upstream review
+# Posted upstream: https://github.com/xapi-project/xen-api/pull/7272
+Patch1032: 0032-libs-vhd-Use-separate-buffers-for-footer-header-and-.patch
+
+# XCPNG-4175: Defense-in-depth patch for platform:hvm_serial
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7439
+Patch1033: 0033-xenopsd-device-Additional-checks-for-platform-hvm_se.patch
+
+# Defense-in-depth patch for IPv6 configurations
+Patch1034: 0034-nm-No-link-local-addresses-for-None.patch
+
+# VDI.resize_online API re-instatement
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7211
+Patch1035: 0035-CP-314075-restore-VDI.resize_online-for-online-VDI-r.patch
+Patch1036: 0036-CP-314075-allow-reintroduction-of-removed-lifecycle-.patch
+
+# XCPNG-4088: Fix HA trying to start snapshots and templates
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7405
+Patch1037: 0037-HA-do-not-try-to-start-snapshots-and-templates.patch
+
+# XCPNG-4118: Fix error caused by simultaneous VXLAN network delete calls
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7416
+Patch1038: 0038-tunnel-fix-PIF_CONFIGURATION_ERROR-race-during-VXLAN.patch
+
+# Fix PBDs not being unplugged due to services ordered incorrectly on shutdown
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7399
+Patch1039: 0039-xapi-domains-unplug-the-PBDs-before-blkdeactivate-ru.patch
+
+# XCPNG-4095: Fix the No_VDI error interrupting detach of leaked VBDs
+# Posted upstream: https://github.com/xapi-project/xen-api/pull/7454
+Patch1040: 0040-storage-Fix-the-No_VDI-handler-on-deactivate-detach.patch
+
+# XCPNG-4027: Storage fixes
+# Posted upstream: https://github.com/xapi-project/xen-api/pull/7369
+Patch1041: 0041-storage_smapiv1-Don-t-fail-on-duplicate-other_config.patch
+Patch1042: 0042-storage_access-Detach-datapath-on-activation-failure.patch
+Patch1043: 0043-storage-Clear-stale-VDIs-on-the-same-DP-during-attac.patch
+
+# Wait for running migrations to finish when an evacuation fails instead of immediately aborting
+# Merged upstream: https://github.com/xapi-project/xen-api/pull/7414
+Patch1044: 0044-CA-433007-Wait-for-running-migrations-when-an-evacua.patch
 
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
@@ -1577,6 +1617,20 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Mon Dec 07 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.2
+- Fix rare issues in the NBD code used during storage migrations
+- XCPNG-4175: Defense-in-depth fix for confused deputy (Xen Orchestra) setting platform:hvm_serial
+- Defense-in-depth fix for VMs being able to reach the host on interfaces with IPv6 enabled
+- Restore VDI.resize_online, supported when the storage backend exposes it
+- XCPNG-4088: Fix HA trying to start snapshots and templates
+- XCPNG-4118: Fix PIF_CONFIGURATION_ERROR error caused by simultaneous VXLAN network delete calls
+- Fix PBDs not being unplugged due to services ordered incorrectly on shutdown
+- XCPNG-4095: Fix the No_VDI error interrupting detach of leaked VBDs
+- XCPNG-4027: Fix Duplicate_key error caused by simultaneous VBD unplugs for the same VDI running on different hosts
+- XCPNG-4027: Detach datapath after an activation failure instead of leaving a stale one
+- XCPNG-4027: Clear stale datapaths when attaching a VBD, avoiding "Expected 0 or 1 VDI with datapath, got 2" errors
+- Wait for running migrations to finish when an evacuation fails instead of immediately aborting
+
 * Wed Nov 11 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.1
 - XCPNG-736: Support adding SSL certificates signed with SHA384
 - Fix issue with duplicate SM plugins registered breaking SR functionality
