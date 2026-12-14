@@ -28,7 +28,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.1.23
-Release: 2%{?xsrel}.2%{?dist}
+Release: 2%{?xsrel}.3%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -211,6 +211,12 @@ Patch1043: 0043-storage-Clear-stale-VDIs-on-the-same-DP-during-attac.patch
 # Wait for running migrations to finish when an evacuation fails instead of immediately aborting
 # Merged upstream: https://github.com/xapi-project/xen-api/pull/7414
 Patch1044: 0044-CA-433007-Wait-for-running-migrations-when-an-evacua.patch
+
+# XCPNG-4209: Optimize differential export to QCOW2
+Patch1045: 0045-python3-qcow2-to-stdout-Optimize-differential-export.patch
+Patch1046: 0046-python3-qcow2-to-stdout-Account-for-partial-clusters.patch
+Patch1047: 0047-vhd_qcow_parsing-Don-t-cut-off-a-partial-cluster-rou.patch
+Patch1048: 0048-python3-qcow2-to-stdout-Fix-Interval-split-removing-.patch
 
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
@@ -1617,6 +1623,9 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Mon Dec 15 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.3
+- XCPNG-4209: Optimize differential export to QCOW2
+
 * Mon Dec 07 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.23-2.2
 - Fix rare issues in the NBD code used during storage migrations
 - XCPNG-4175: Defense-in-depth fix for confused deputy (Xen Orchestra) setting platform:hvm_serial

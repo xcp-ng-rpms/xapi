@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Anthoine Bourgeois <anthoine.bourgeois@vates.tech>
+Date: Mon, 7 Dec 2026 17:08:43 +0100
+Subject: [PATCH] python3/qcow2-to-stdout: Fix Interval split removing the
+ wrong cluster
+
+When the cluster was in the middle of an interval, the interval was split
+into [left, cluster] and [cluster + 1, right], so the cluster was not
+removed. It was then allocated unconditionally with the clusters that
+are not present in the diff file, even when its data was unchanged.
+
+Signed-off-by: Anthoine Bourgeois <anthoine.bourgeois@vates.tech>
+---
+ python3/libexec/qcow2-to-stdout.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/python3/libexec/qcow2-to-stdout.py b/python3/libexec/qcow2-to-stdout.py
+index 0ba5587ba..511a62eab 100755
+--- a/python3/libexec/qcow2-to-stdout.py
++++ b/python3/libexec/qcow2-to-stdout.py
+@@ -191,7 +191,7 @@ class Interval:
+                 else:
+                     # Split the original interval into two
+                     left = current[0]
+-                    right = cluster
++                    right = cluster - 1
+                     self.intervals.insert(mid+1, [cluster+1, current[1]])
+ 
+                 self.intervals[mid] = [left, right]

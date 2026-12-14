@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrii Sultanov <andriy.sultanov@vates.tech>
+Date: Mon, 14 Dec 2026 13:39:33 +0000
+Subject: [PATCH] vhd_qcow_parsing: Don't cut off a partial cluster, round up
+
+Signed-off-by: Andrii Sultanov <andriy.sultanov@vates.tech>
+---
+ ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml | 5 +++--
+ python3/libexec/qcow2-to-stdout.py                  | 2 +-
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml b/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml
+index 1d3362022..2de1cf242 100644
+--- a/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml
++++ b/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml
+@@ -77,9 +77,10 @@ let parse_header_qemu_img (map_pipe_reader, info_pipe_reader) =
+       |> List.filter_map (fun i ->
+           let present = member "data" i |> to_bool in
+           if present then
+-            let start_cluster = (member "start" i |> to_int) / cluster_size in
++            let start = member "start" i |> to_int in
++            let start_cluster = start / cluster_size in
+             let end_cluster =
+-              start_cluster + ((member "length" i |> to_int) / cluster_size) - 1
++              (start + (member "length" i |> to_int) - 1) / cluster_size
+             in
+             Some (start_cluster, end_cluster)
+           else
+diff --git a/python3/libexec/qcow2-to-stdout.py b/python3/libexec/qcow2-to-stdout.py
+index a0dbce851..0ba5587ba 100755
+--- a/python3/libexec/qcow2-to-stdout.py
++++ b/python3/libexec/qcow2-to-stdout.py
+@@ -620,7 +620,7 @@ def main():
+                 start = el["start"]
+                 start_cluster = start // cluster_size
+                 end = start + el["length"]
+-                end_cluster = (end // cluster_size) - 1
++                end_cluster = (end - 1) // cluster_size
+ 
+                 if args.diff_file_name:
+                     depth = el["depth"]
