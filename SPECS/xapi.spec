@@ -141,6 +141,12 @@ Patch1022: 0022-Disable-HVM-PIRQ-on-fresh-boots-on-non-VGPU-VMs.patch
 # Revert upstream commit breaking Veeam VM restore
 Patch1023: 0023-Revert-CA-426637-Drain-the-remaining-bytes-in-metada.patch
 
+# Backport "XCPNG-4209: Optimize differential export to QCOW2" to 26.1.21-1.3
+Patch1024: 0024-python3-qcow2-to-stdout-Optimize-differential-export.patch
+Patch1025: 0025-python3-qcow2-to-stdout-Account-for-partial-clusters.patch
+Patch1026: 0026-vhd_qcow_parsing-Don-t-cut-off-a-partial-cluster-rou.patch
+Patch1027: 0027-python3-qcow2-to-stdout-Fix-Interval-split-removing-.patch
+
 %{?_cov_buildrequires}
 BuildRequires: ocaml-ocamldoc
 BuildRequires: pam-devel
@@ -1545,6 +1551,9 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Mon Dec 15 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.21-1.3.0.qcowdiffopt.1
+- Backport "XCPNG-4209: Optimize differential export to QCOW2" to 26.1.21-1.3
+
 * Fri Oct 30 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.1.21-1.3
 - Revert the commit breaking Veeam VM restore
 
