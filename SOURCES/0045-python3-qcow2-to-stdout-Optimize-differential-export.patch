@@ -1,0 +1,232 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Andrii Sultanov <andriy.sultanov@vates.tech>
+Date: Mon, 14 Dec 2026 10:06:11 +0000
+Subject: [PATCH] python3/qcow2-to-stdout: Optimize differential export
+
+For qcow2 images in the same chain, differential export would read all the
+clusters allocated in both images to decide if they changed. Use
+'qemu-img info --backing-chain' and 'depth' from the output of 'qemu-img map'
+to quickly determine if a cluster comes from an image common to both images
+being compared, to avoid reading the data itself.
+
+Signed-off-by: Andrii Sultanov <andriy.sultanov@vates.tech>
+---
+ .../vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml  | 14 ++-
+ .../vhd/vhd_qcow_parsing/vhd_qcow_parsing.mli |  7 +-
+ ocaml/xapi/qcow_tool_wrapper.ml               | 14 +--
+ python3/libexec/qcow2-to-stdout.py            | 92 ++++++++++++++++++-
+ 4 files changed, 112 insertions(+), 15 deletions(-)
+
+diff --git a/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml b/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml
+index 7d3cff7a6..1d3362022 100644
+--- a/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml
++++ b/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.ml
+@@ -109,7 +109,7 @@ let parse_header_interval pipe_reader =
+ module Qcow = struct
+   let qemu_img = "/usr/bin/qemu-img"
+ 
+-  let read_header qcow_path =
++  let read_header ?(backing_chain = false) qcow_path =
+     let progress_cb _ = () in
+     let run_in_thread tool args pipe_writer replace_fds =
+       Thread.create
+@@ -131,11 +131,15 @@ module Qcow = struct
+     in
+ 
+     let info_pipe_reader, info_pipe_writer = Unix.pipe ~cloexec:true () in
+-    let (_ : Thread.t) =
+-      run_in_thread qemu_img
+-        ["info"; qcow_path; "--output=json"]
+-        info_pipe_writer []
++    let info_args =
++      ["info"; qcow_path; "--output=json"]
++      @
++      if backing_chain then
++        ["--backing-chain"]
++      else
++        []
+     in
++    let (_ : Thread.t) = run_in_thread qemu_img info_args info_pipe_writer [] in
+ 
+     (map_pipe_reader, info_pipe_reader)
+ 
+diff --git a/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.mli b/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.mli
+index b990ea855..41659bdc1 100644
+--- a/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.mli
++++ b/ocaml/libs/vhd/vhd_qcow_parsing/vhd_qcow_parsing.mli
+@@ -26,7 +26,12 @@ val parse_header : Unix.file_descr -> int * int list
+ val parse_header_interval : Unix.file_descr -> int * (int * int) list
+ 
+ module Qcow : sig
+-  val read_header : string -> Unix.file_descr * Unix.file_descr
++  val read_header :
++    ?backing_chain:bool -> string -> Unix.file_descr * Unix.file_descr
++  (** [read_header ?backing_chain qcow_path] returns the output ends of
++        pipes from "qemu-img map" and "qemu-img info" (in that order).
++        If [backing_chain], then the output is a list of ImageInfo of all
++        the images in the chain, instead of a single ImageInfo. *)
+ 
+   val parse_header : string -> int * int list
+ 
+diff --git a/ocaml/xapi/qcow_tool_wrapper.ml b/ocaml/xapi/qcow_tool_wrapper.ml
+index d6f05aa2a..b22452091 100644
+--- a/ocaml/xapi/qcow_tool_wrapper.ml
++++ b/ocaml/xapi/qcow_tool_wrapper.ml
+@@ -29,10 +29,14 @@ let send ?relative_to (progress_cb : int -> unit) (unix_fd : Unix.file_descr)
+   let qcow_path = qcow_of_device path in
+ 
+   (* If VDI is backed by QCOW, parse the header to determine nonzero clusters
+-     to avoid reading all of the raw disk *)
+-  let input_fds =
+-    Result.map Vhd_qcow_parsing.Qcow.read_header qcow_path |> Result.to_option
++     to avoid reading all of the raw disk
++     When diffing, the tool also needs to know the files of the backing
++     chains, to allow it to determine unchanged clusters without reading
++     the data *)
++  let read_header =
++    Vhd_qcow_parsing.Qcow.read_header ~backing_chain:(Option.is_some relative_to)
+   in
++  let input_fds = Result.map read_header qcow_path |> Result.to_option in
+ 
+   (* TODO: If VHD headers are to be consulted as well, qcow2-to-stdout
+      needs to properly account for cluster_bits. Currently QCOW2 export
+@@ -47,9 +51,7 @@ let send ?relative_to (progress_cb : int -> unit) (unix_fd : Unix.file_descr)
+     | None ->
+         None
+   in
+-  let diff_fds =
+-    Option.map Vhd_qcow_parsing.Qcow.read_header relative_to_qcow_path
+-  in
++  let diff_fds = Option.map read_header relative_to_qcow_path in
+ 
+   let map_fd_string = Uuidx.(to_string (make ())) in
+   let info_fd_string = Uuidx.(to_string (make ())) in
+diff --git a/python3/libexec/qcow2-to-stdout.py b/python3/libexec/qcow2-to-stdout.py
+index 00fee7d2f..ce5b78bc7 100755
+--- a/python3/libexec/qcow2-to-stdout.py
++++ b/python3/libexec/qcow2-to-stdout.py
+@@ -28,6 +28,7 @@ import json
+ import argparse
+ import math
+ import os
++import stat
+ import struct
+ import sys
+ 
+@@ -59,6 +60,62 @@ def align_up(num, d):
+     return d * math.ceil(num / d)
+ 
+ 
++def normalize_image_path(filename):
++    """
++    Instead of comparing filenames, normalize the image paths
++    """
++    try:
++        st = os.stat(filename)
++    except (OSError, ValueError):
++        return ("name", filename)
++    if stat.S_ISBLK(st.st_mode):
++        return ("blk", st.st_rdev)
++    return ("file", st.st_dev, st.st_ino)
++
++
++def find_changed_clusters(clusters, diff_clusters):
++    """
++    Takes two sorted lists of [first_cluster, last_cluster, location] and
++    returns them as lists of [first_cluster, last_cluster], without the
++    clusters that both images resolve to the same location in the chain.
++    """
++    inf = float("inf")
++    remaining = ([], [])
++
++    def keep(lst, first, last):
++        if lst and lst[-1][1] == first - 1:
++            lst[-1][1] = last
++        else:
++            lst.append([first, last])
++
++    i = j = 0
++    pos = 0
++    while True:
++        while i < len(clusters) and clusters[i][1] < pos:
++            i += 1
++        while j < len(diff_clusters) and diff_clusters[j][1] < pos:
++            j += 1
++        a = clusters[i] if i < len(clusters) else None
++        b = diff_clusters[j] if j < len(diff_clusters) else None
++        if a is None and b is None:
++            return remaining
++        a_start = max(a[0], pos) if a is not None else inf
++        b_start = max(b[0], pos) if b is not None else inf
++        first = min(a_start, b_start)
++        in_a = a_start == first
++        in_b = b_start == first
++        # The run ends where one of the two lists changes state
++        last = min(a[1] if in_a else a_start - 1,
++                   b[1] if in_b else b_start - 1)
++        shared = in_a and in_b and a[2] is not None and a[2] == b[2]
++        if not shared:
++            if in_a:
++                keep(remaining[0], first, last)
++            if in_b:
++                keep(remaining[1], first, last)
++        pos = last + 1
++
++
+ def write_features(cluster, offset, data_file_name):
+     if data_file_name is not None:
+         encoded_name = data_file_name.encode("utf-8")
+@@ -538,14 +595,42 @@ def main():
+         map_json = json.load(map_f)
+         info_json = json.load(info_f)
+ 
++        # With --backing-chain, qemu-img info returns the list of the images
++        # of the chain, starting from the image itself. The "depth" of the
++        # map entries is an index into that list.
++        chain = []
++        if isinstance(info_json, list):
++            chain_files = [img["filename"] for img in info_json]
++            chain = [normalize_image_path(filename) for filename in chain_files]
++            info_json = info_json[0]
++
+         try:
+             virt_size = info_json['virtual-size']
+             cluster_size = info_json['cluster-size']
+-            if cluster_size == args.cluster_size:
+-                clusters = [ [int(el["start"] / cluster_size), int((el["start"] + el["length"]) / cluster_size) - 1] for el in map_json if el["data"] ]
+-            else:
++            if cluster_size != args.cluster_size:
+                 sys.exit(f"[Error] Cluster size in the files being compared are "
+                          f"different: {info_json['cluster-size']} vs. {args.cluster_size}")
++            clusters = []
++            for el in map_json:
++                if not el["data"]:
++                    continue
++                start = el["start"]
++                start_cluster = start // cluster_size
++                end = start + el["length"]
++                end_cluster = (end // cluster_size) - 1
++
++                if args.diff_file_name:
++                    depth = el["depth"]
++                    if el["compressed"]:
++                        raise RuntimeError("Compressed clusters are not supported")
++                    location = None
++                    if (start % cluster_size == 0 and end % cluster_size == 0):
++                        location = chain[depth]
++
++                    clusters.append([start_cluster, end_cluster, location])
++                else:
++                    clusters.append([start_cluster, end_cluster])
++
+             return virt_size, clusters
+         except KeyError as e:
+             raise RuntimeError(f'Incomplete JSON for the diff - missing value for {str(e)}') from e
+@@ -555,6 +640,7 @@ def main():
+         virtual_size, nonzero_clusters = parse_json_files(args.json_header_info, args.json_header_map)
+     if args.json_header_diff_info and args.json_header_diff_map:
+         diff_virtual_size, diff_nonzero_clusters = parse_json_files(args.json_header_diff_info, args.json_header_diff_map)
++        nonzero_clusters, diff_nonzero_clusters = find_changed_clusters(nonzero_clusters, diff_nonzero_clusters)
+ 
+     if not os.path.exists(args.input_file):
+         sys.exit(f"[Error] {args.input_file} does not exist.")
