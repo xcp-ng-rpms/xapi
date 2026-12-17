@@ -15,7 +15,7 @@
 Summary: xapi - xen toolstack for XCP
 Name:    xapi
 Version: 26.19.0
-Release: 2%{?xsrel}.5%{?dist}
+Release: 2%{?xsrel}.6%{?dist}
 Group:   System/Hypervisor
 License: LGPL-2.1-or-later WITH OCaml-LGPL-linking-exception
 URL:  http://www.xen.org
@@ -75,6 +75,10 @@ Patch1007: 0007-xcp-ng-xapi.conf-Switch-to-optimized-data-cluster-fo.patch
 Patch1008: 0008-xenopsd-common.py-run-should-log-stderr-content.patch
 Patch1009: 0009-xenopsd-add-unit-tests-for-common.py-run.patch
 Patch1010: 0010-fix-ovs-vsctl-calls-on-openvswitch-3.6.0.patch
+
+# Fix for Quicktest_vdi with xcp-ng 9's blktap
+# Posted upstream: https://github.com/xapi-project/xen-api/pull/7494
+Patch1011: 0011-quicktest_vdi-Fix-device-existence-check-for-xcp-ng-.patch
 
 # Xapi compiles to a baseline of Xen 4.21
 
@@ -1487,6 +1491,10 @@ Coverage files from unit tests
 %{?_cov_results_package}
 
 %changelog
+* Thu Dec 17 2026 Andrii Sultanov <andriy.sultanov@vates.tech> - 26.19.0-2.6
+- Reformat patches with the new version of ocamlformat
+- Fix Quicktest_vdi with xcp-ng v9's blktap
+
 * Fri Dec 04 2026 Sebastien Rodot <sebastien.rodot@vates.tech> - 26.19.0-2.5
 - Add patches to fix xapi if running with openvswitch>=3.6.0
 
